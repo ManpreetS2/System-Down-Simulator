@@ -117,6 +117,8 @@ Gameplay content stays in data files. Components render state; the reducer in `s
 
 ## Installation
 
+Requires Node.js (CI uses version 22).
+
 ```bash
 git clone https://github.com/ManpreetS2/system-down-simulator.git
 cd system-down-simulator
@@ -133,6 +135,8 @@ npm run build        # Production build (base path /)
 npm run build:pages  # GitHub Pages build (base path /system-down-simulator/)
 npm run preview      # Preview the production build locally
 ```
+
+After `build:pages`, preview with `npm run preview -- --mode pages` and open http://localhost:4173/system-down-simulator/. Plain `npm run preview` shows a blank page for that build.
 
 ## Live Demo
 
