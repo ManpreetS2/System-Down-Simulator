@@ -326,5 +326,36 @@ console.log('Report: engine-produced completed junior shift');
   assert(md.includes(`**Final score:** ${formatScore(s.score)}`), 'score matches engine state');
 }
 
+console.log('Report: notable calls and recommendations match the shift');
+{
+  const timeout = { timedOut: true, quality: 'failure', actionLabel: null } as const;
+  const allTimedOut = [makeRecord({ ...timeout, score: -80 }), makeRecord({ ...timeout, score: -65 })];
+  assert(computeStats(allTimedOut).strongest === null, 'a timeout is never the strongest call');
+  const allGood = [makeRecord({ score: 110 }), makeRecord({ score: 45 })];
+  assert(computeStats(allGood).mostDamaging === null, 'a success is never the most damaging call');
+
+  const idle = buildPostmortemMarkdown(baseOverState({ records: allTimedOut, score: -145 }));
+  assert(!idle.includes('Strong shift overall'), 'a failed shift is not called strong');
+  assert(!idle.includes('Try a harder difficulty'), 'a failed shift is not told to go harder');
+  assert(!idle.includes('Several decisions backfired'), 'timeouts are not counted as bad decisions');
+
+  assert(!idle.includes('streak discipline'), 'an all-timeout shift gets no streak advice');
+  const collapsed = buildPostmortemMarkdown(
+    baseOverState({ records: [makeRecord({ score: 90 })], score: 90, gameOverReason: 'x' }),
+  );
+  assert(!collapsed.includes('streak discipline'), 'a failed shift gets no streak advice');
+  const negative = [makeRecord({ quality: 'failure', score: -45 })];
+  assert(computeStats(negative).strongest === null, 'a negative call is never the strongest');
+  const zero = [makeRecord({ quality: 'partial', score: 0 })];
+  assert(computeStats(zero).strongest === null, 'a zero-point call is never the strongest');
+
+  const great = [makeRecord({ score: 110 }), makeRecord({ score: 120 })];
+  const senior = buildPostmortemMarkdown(
+    baseOverState({ difficulty: 'senior', records: great, score: 230 }),
+  );
+  assert(senior.includes('Strong shift overall'), 'a clean shift is still called strong');
+  assert(!senior.includes('Try a harder difficulty'), 'Senior has no harder difficulty');
+}
+
 console.log(failures === 0 ? '\nALL REPORT CHECKS PASSED' : `\n${failures} REPORT CHECK(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

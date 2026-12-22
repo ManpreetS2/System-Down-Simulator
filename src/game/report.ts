@@ -83,8 +83,8 @@ export function computeStats(records: DecisionRecord[]): ShiftStats {
   let strongest: DecisionRecord | null = null;
   let mostDamaging: DecisionRecord | null = null;
   for (const r of records) {
-    if (!strongest || r.score > strongest.score) strongest = r;
-    if (!mostDamaging || r.score < mostDamaging.score) mostDamaging = r;
+    if (r.score > 0 && (!strongest || r.score > strongest.score)) strongest = r;
+    if (r.quality !== 'success' && (!mostDamaging || r.score < mostDamaging.score)) mostDamaging = r;
   }
 
   return {
@@ -115,7 +115,8 @@ export function buildRecommendations(state: GameState, stats: ShiftStats): strin
       'You reached for high-risk plays often. Fast-but-risky moves are sometimes right, but make them a deliberate exception: check whether a rollback or containment step gets 90% of the value at 10% of the risk.',
     );
   }
-  if (stats.failures >= 2) {
+  // Timeouts are failures too, but have their own advice above.
+  if (stats.failures - stats.timeouts >= 2) {
     recs.push(
       'Several decisions backfired. Before acting, spend ten seconds confirming the failure mode — most of the traps this shift punished treating symptoms (restarts, deletes, redeploys) instead of causes.',
     );
@@ -140,17 +141,20 @@ export function buildRecommendations(state: GameState, stats: ShiftStats): strin
       'System health fell deep into the red. Prioritize stopping the bleeding (rollback, load shedding, edge filtering) before root-causing — stability first, understanding second.',
     );
   }
+  const strong = state.gameOverReason === null && stats.accuracyPct >= 70;
   if (recs.length < 3) {
     recs.push(
-      'Strong shift overall. To push further, favor the mitigations that also fix the root cause — the highest-scoring plays resolve the incident and prevent the recurrence in one move.',
+      `${strong ? 'Strong shift overall. To push further, favor' : 'Favor'} the mitigations that also fix the root cause — the highest-scoring plays resolve the incident and prevent the recurrence in one move.`,
     );
   }
-  if (recs.length < 3) {
+  const failed =
+    state.gameOverReason !== null || gradeFor(state.score, state.queue.length, true) === 'F';
+  if (recs.length < 3 && !failed) {
     recs.push(
       'Keep your streak discipline: consecutive clean resolutions compound trust and budget, which gives you slack to absorb the one incident that inevitably goes sideways.',
     );
   }
-  if (recs.length < 3) {
+  if (recs.length < 3 && strong && state.difficulty !== 'senior') {
     recs.push(
       'Try a harder difficulty. Shorter timers force the prioritization instincts that real on-call rotations build.',
     );
@@ -165,7 +169,7 @@ function qualityLabel(record: DecisionRecord): string {
   return 'Backfired';
 }
 
-function scoreLine(score: number): string {
+export function scoreLine(score: number): string {
   return `${score >= 0 ? '+' : ''}${score}`;
 }
 

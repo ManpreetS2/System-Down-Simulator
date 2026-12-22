@@ -1878,6 +1878,22 @@ button:focus-visible,
   display: block;
 }
 
+.glossary-tip.is-closed .glossary-tip-body {
+  display: none;
+}
+
+/* Narrow screens: pin the help text to the bottom so it can't widen the page. */
+@media (max-width: 1100px) {
+  .glossary-tip-body {
+    position: fixed;
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+  }
+}
+
 .open-response-toggle {
   display: flex;
   gap: 10px;

@@ -415,3 +415,62 @@ test.describe('Export Incident Postmortem', () => {
     expect(timelineBlob).toContain('&lt;img');
   });
 });
+
+test.describe('Reading the screen', () => {
+  test('an all-negative shift has no strongest call', async ({ page }) => {
+    await page.goto(e2eUrl({ e2eQueue: 'failed-deploy', e2eSeed: 1 }));
+    await startJuniorShift(page);
+    await page.locator('.action-btn', { hasText: 'Hotfix the env var live' }).click();
+    await continueFromResult(page);
+    await expect(page.getByRole('heading', { name: 'Incident Postmortem' })).toBeVisible();
+    await expect(page.locator('.pm-decision-kicker')).toHaveText(['Most damaging · -45 pts']);
+  });
+
+  test('glossary help opens from the keyboard and never widens the page', async ({ page }) => {
+    await page.goto(e2eUrl({ e2eQueue: 'failed-deploy' }));
+    await startJuniorShift(page);
+    const tips = page.locator('.glossary-tip');
+    await expect(tips.first()).toBeVisible();
+    for (const width of [320, 375, 901, 1000, 1100, 1101, 1280]) {
+      await page.setViewportSize({ width, height: 740 });
+      for (let i = 0; i < (await tips.count()); i += 1) {
+        await tips.nth(i).focus();
+        await expect(tips.nth(i).locator('.glossary-tip-body')).toBeVisible();
+        await assertNoHorizontalOverflow(page);
+      }
+    }
+  });
+
+  test('glossary help closes on Escape, when focused or only hovered', async ({ page }) => {
+    await page.goto(e2eUrl({ e2eQueue: 'failed-deploy' }));
+    await startJuniorShift(page);
+    const tip = page.locator('.glossary-tip').first();
+    const body = tip.locator('.glossary-tip-body');
+    await tip.focus();
+    await expect(body).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(body).toBeHidden();
+    await tip.blur();
+    await tip.hover();
+    await expect(body).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(body).toBeHidden();
+  });
+
+  test.describe('touch', () => {
+    test.use({ viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true });
+
+    test('glossary help closes on a second tap and reopens on a third', async ({ page }) => {
+      await page.goto(e2eUrl({ e2eQueue: 'failed-deploy' }));
+      await startJuniorShift(page);
+      const tip = page.locator('.glossary-tip').first();
+      const body = tip.locator('.glossary-tip-body');
+      await tip.tap();
+      await expect(body).toBeVisible();
+      await tip.tap();
+      await expect(body).toBeHidden();
+      await tip.tap();
+      await expect(body).toBeVisible();
+    });
+  });
+});

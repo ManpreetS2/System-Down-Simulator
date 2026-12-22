@@ -5,6 +5,7 @@
 import { DIFFICULTIES } from '../src/data/difficulty';
 import { INCIDENTS } from '../src/data/incidents';
 import { getIncidentBrief } from '../src/data/investigations';
+import { getIncidentRubric } from '../src/data/rubrics';
 import { initialState, MAX_DRAIN_DT_SEC, reducer } from '../src/game/engine';
 import { defaultGrader, extractIntents } from '../src/game/grader';
 import type { GameState } from '../src/types';
@@ -254,6 +255,81 @@ const clarifyState = reducer(
 );
 assert(clarifyState.phase === 'incident', 'low-confidence open response does not resolve yet');
 assert(clarifyState.pendingOpenResponse !== null, 'pending clarification stored');
+
+// --- Open response: action names work, negated or wrong answers never do ---
+console.log('Grader: action names are recognised, nothing looser');
+const gradeFor = (incidentId: string, text: string) =>
+  defaultGrader.grade(text, { incidentId, investigatedSourceIds: [], difficulty: 'senior' });
+for (const incident of INCIDENTS) {
+  const preferred = incident.actions.find(
+    (a) => a.id === getIncidentRubric(incident.id).preferredActionId,
+  )!;
+  for (const text of [preferred.label, `  ${preferred.label.toUpperCase()}. `]) {
+    const result = gradeFor(incident.id, text);
+    assert(result.quality === 'success' && !result.needsClarification, `success: "${text}"`);
+  }
+  for (const text of [
+    `Do not ${preferred.label}`,
+    `${preferred.label} is the wrong move`,
+    `Never ${preferred.label}`,
+  ]) {
+    const result = gradeFor(incident.id, text);
+    assert(result.quality !== 'success' && result.needsClarification, `clarify: "${text}"`);
+  }
+}
+const negated: Array<[string, string]> = [
+  ['failed-deploy', "Don't roll back"],
+  ['failed-deploy', "Don't roll back the latest deployment, leave it running"],
+  ['failed-deploy', 'Dont roll back the deploy today'],
+  ['failed-deploy', 'We shouldn\u2019t roll back the deploy'],
+  ['failed-deploy', 'Keep going without a rollback of the deploy'],
+  ['failed-deploy', 'Rolling back is the wrong move here'],
+  ['db-overload', 'Never terminate the analytics queries, just wait it out'],
+  ['db-overload', 'Do not kill queries, restart nothing'],
+  ['payment-outage', 'Do not queue orders for automatic retry'],
+  ['payment-outage', 'Do not retry later, drop the orders'],
+  ['credential-leak', 'Kill the exposed access logging and rotate nothing'],
+  ['credential-leak', 'Do not revoke or rotate the keys yet'],
+  ['ddos', 'No WAF rules, not even bot challenges'],
+];
+for (const [incidentId, text] of negated) {
+  const result = gradeFor(incidentId, text);
+  assert(result.quality !== 'success' && result.needsClarification, `clarify: "${text}"`);
+}
+const wrong: Array<[string, string]> = [
+  ['failed-deploy', 'Bank rolls back office expenses'],
+  ['traffic-spike', 'Disable the cdn cache for every single page'],
+  ['traffic-spike', 'Push the product pages to the cdn graveyard and delete them'],
+  ['cache-invalidation', 'Purge the keys from the secrets vault'],
+  ['db-overload', 'Terminate the database sessions of every paying user'],
+  ['db-overload', 'Block the paying client'],
+];
+for (const [incidentId, text] of wrong) {
+  const result = gradeFor(incidentId, text);
+  assert(result.quality !== 'success' || result.needsClarification, `no success: "${text}"`);
+}
+
+// --- A delayed consequence is only announced when it can still land ---
+console.log('Delayed consequence on the last incident');
+const delayedAction = INCIDENTS.flatMap((incident) =>
+  incident.actions.map((action) => ({ incident, action })),
+).find(({ action }) => action.success.delayed)!;
+for (const [queue, expected] of [
+  [[delayedAction.incident.id], false],
+  [[delayedAction.incident.id, 'failed-deploy'], true],
+] as const) {
+  let d = reducer(initialState('junior'), {
+    type: 'START',
+    difficulty: 'junior',
+    queue: [...queue],
+    now: 7_000_000,
+  });
+  d = reducer(d, { type: 'CHOOSE', actionId: delayedAction.action.id, roll: 0, now: 7_000_100 });
+  assert(
+    (d.lastResult?.delayedQueuedMessage != null) === expected,
+    `delayed warning with ${queue.length} incident(s) queued: ${expected}`,
+  );
+}
 
 console.log(failures === 0 ? '\nALL ENGINE CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

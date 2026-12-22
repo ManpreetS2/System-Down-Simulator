@@ -1,3 +1,4 @@
+import { getIncident } from '../../data/incidents';
 import { getIncidentRubric } from '../../data/rubrics';
 import { INTENT_LABELS, extractIntents, normalizeResponseText } from './intents';
 import type {
@@ -10,6 +11,14 @@ import type {
 import type { Effects, Focus, Quality, Risk } from '../../types';
 
 const VAGUE_ONLY = /^(fix( it)?|help|idk|not sure|do something|handle it|resolve it)\.?$/i;
+
+// Any negation means we can't tell what the player wants done, so never call it a success.
+const NEGATION = /\b(?:no|not|never|without|nothing|cannot|avoid|dont|doesnt|isnt|shouldnt|wont|cant|wrong move)\b|n['’]t\b/i;
+
+/** Case, spacing and punctuation-insensitive form, for whole-answer matching. */
+function asName(text: string): string {
+  return normalizeResponseText(text).replace(/[.\s]+$/, '');
+}
 
 function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
@@ -59,6 +68,13 @@ export class LocalRubricGrader implements ResponseGrader {
     }));
 
     const wordCount = normalized ? normalized.split(' ').length : 0;
+    // Typing the best action's own name, and nothing else, counts as choosing it.
+    const preferred = getIncident(context.incidentId).actions.find(
+      (a) => a.id === rubric.preferredActionId,
+    );
+    const namedAction = !!preferred && asName(rawText) === asName(preferred.label);
+    const negated = !namedAction && NEGATION.test(rawText);
+
     const tooVague =
       !normalized ||
       wordCount < 3 ||
@@ -84,7 +100,10 @@ export class LocalRubricGrader implements ResponseGrader {
     if (tooVague) confidence = Math.min(confidence, 0.35);
     confidence = Math.max(0, Math.min(0.98, confidence));
 
-    const needsClarification = tooVague || (confidence < 0.45 && detectedIntents.length <= 1);
+    if (namedAction) confidence = 0.98;
+
+    const needsClarification =
+      !namedAction && (negated || tooVague || (confidence < 0.45 && detectedIntents.length <= 1));
 
     let quality: Quality = 'partial';
     if (dangerous.length > 0 && requiredHit.length === 0) quality = 'failure';
@@ -98,6 +117,9 @@ export class LocalRubricGrader implements ResponseGrader {
     } else if (requiredHit.length === 0 && helpfulHit.length === 0) {
       quality = detectedIntents.length === 0 ? 'failure' : 'partial';
     }
+
+    if (namedAction) quality = 'success';
+    else if (negated && quality === 'success') quality = 'partial';
 
     const risk: Risk =
       dangerous.length > 0 ? 'high' : riskyHit.length > 0 ? 'medium' : requiredHit.length > 0 ? 'low' : 'medium';
@@ -121,7 +143,9 @@ export class LocalRubricGrader implements ResponseGrader {
         ? `Detected plan: ${interpretedParts.join('; ')}.`
         : 'No clear remediation intents were recognized.';
 
-    const explanation = needsClarification
+    const explanation = negated
+      ? 'The response says what not to do, which cannot be graded reliably. Describe only the steps you would take.'
+      : needsClarification
       ? 'The response is too vague or incomplete to grade confidently. Clarify the specific investigation or remediation steps you would take.'
       : buildExplanation({
           quality,

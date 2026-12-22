@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   TimerIcon,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { DIFFICULTIES } from '../data/difficulty';
 import { getIncidentBrief } from '../data/investigations';
 import type { Game } from '../game/useGame';
@@ -43,8 +43,33 @@ const RISK_META: Record<Risk, { label: string; icon: React.ReactNode }> = {
 };
 
 function GlossaryTip({ text }: { text: string }) {
+  // CSS shows the help on hover and focus; this hides it again on Escape or a second tap.
+  const [closed, setClosed] = useState(false);
+  const reopen = () => setClosed(false);
+  // Touch screens fake mouse enter/leave on every tap, so only a real mouse resets on those.
+  const reopenForMouse = (event: React.PointerEvent) => {
+    if (event.pointerType === 'mouse') reopen();
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setClosed(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   return (
-    <span className="glossary-tip">
+    <span
+      className={`glossary-tip${closed ? ' is-closed' : ''}`}
+      tabIndex={0}
+      role="note"
+      aria-label={`Help: ${text}`}
+      onPointerEnter={reopenForMouse}
+      onPointerLeave={reopenForMouse}
+      onBlur={reopen}
+      onPointerDown={(event) => setClosed(document.activeElement === event.currentTarget && !closed)}
+    >
       <HelpCircle size={13} aria-hidden="true" />
       <span className="glossary-tip-body">{text}</span>
     </span>
@@ -367,8 +392,8 @@ export function IncidentPanel({ incident, game }: { incident: Incident; game: Ga
 
       {config.showGlossary && (
         <p className="glossary-footnote">
-          <BookOpen size={13} aria-hidden="true" /> Hover the help icons for short definitions of
-          unfamiliar terms.
+          <BookOpen size={13} aria-hidden="true" /> Hover, tap or Tab to a help icon for a short
+          definition. Escape closes it.
         </p>
       )}
     </section>
