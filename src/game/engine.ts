@@ -2,7 +2,7 @@ import { DIFFICULTIES } from '../data/difficulty';
 import { getIncidentBrief } from '../data/investigations';
 import { getIncident } from '../data/incidents';
 import type { GradeResult } from './grader';
-import { isViteTestMode, readTestHooks } from './testHooks';
+import { IS_TEST_MODE, readTestHooks } from './testHooks';
 import type {
   DecisionRecord,
   DelayedQueued,
@@ -116,7 +116,7 @@ function beginIncident(state: GameState, now: number): GameState {
   const config = DIFFICULTIES[state.difficulty];
   let timerSec = config.timerSec;
   // Test-mode only — Vite replaces MODE at build time and DCE's this branch.
-  if (isViteTestMode()) {
+  if (IS_TEST_MODE) {
     const hooks = readTestHooks();
     if (hooks?.timerSec != null && hooks.timerSec > 0) {
       timerSec = hooks.timerSec;
@@ -333,7 +333,7 @@ export function reducer(state: GameState, action: GameAction): GameState {
       let minHealth = fresh.minHealth;
       let minTrust = fresh.minTrust;
       // Test-mode only — starting metric overrides for early-failure e2e scenarios.
-      if (isViteTestMode()) {
+      if (IS_TEST_MODE) {
         const hooks = readTestHooks();
         if (hooks) {
           if (hooks.startHealth != null) {
