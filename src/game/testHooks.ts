@@ -55,16 +55,18 @@ function parseFromSearch(search: string): TestHooks {
   };
 }
 
-/** True only under `vite --mode test` / `vite build --mode test`. */
-export function isViteTestMode(): boolean {
-  // Guard for Node (tsx smoke tests) where `import.meta.env` is undefined.
-  // Vite replaces `import.meta.env.MODE` at build time for DCE.
-  return typeof import.meta.env !== 'undefined' && import.meta.env.MODE === 'test';
-}
+/**
+ * True only under `vite --mode test` / `vite build --mode test`.
+ * A constant, not a function: Vite 8's bundler only drops the guarded code from
+ * production builds when it can see the value. `import.meta.env` is undefined
+ * under Node (the tsx smoke tests).
+ */
+export const IS_TEST_MODE =
+  typeof import.meta.env !== 'undefined' && import.meta.env.MODE === 'test';
 
 /** Returns null outside Vite `test` mode (production / pages / default). */
 export function readTestHooks(): TestHooks | null {
-  if (!isViteTestMode()) return null;
+  if (!IS_TEST_MODE) return null;
   if (typeof window === 'undefined') return EMPTY;
   return parseFromSearch(window.location.search);
 }

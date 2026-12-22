@@ -16,7 +16,7 @@ import {
 } from '../utils/storage';
 import { defaultGrader } from './grader';
 import { initialState, reducer, shuffle } from './engine';
-import { isViteTestMode, mulberry32, readTestHooks } from './testHooks';
+import { IS_TEST_MODE, mulberry32, readTestHooks } from './testHooks';
 
 export interface Toast {
   id: string;
@@ -62,7 +62,7 @@ export function useGame() {
     rollRef.current = () => Math.random();
 
     // Test-mode only — fixed queue + seeded rolls for Playwright.
-    if (isViteTestMode()) {
+    if (IS_TEST_MODE) {
       const hooks = readTestHooks();
       if (hooks?.queue?.length) {
         queue = hooks.queue.filter((id) => INCIDENTS.some((incident) => incident.id === id));

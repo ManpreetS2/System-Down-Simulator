@@ -308,8 +308,12 @@ test.describe('Export Incident Postmortem', () => {
     const nonce1 = await page.locator('[data-feedback-nonce]').getAttribute('data-feedback-nonce');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status').filter({ hasText: 'Report copied to clipboard.' })).toBeVisible();
-    const nonce2 = await page.locator('[data-feedback-nonce]').getAttribute('data-feedback-nonce');
-    expect(Number(nonce2)).toBeGreaterThan(Number(nonce1));
+    // The first message is still on screen, so wait for the new number rather than for the text.
+    await expect
+      .poll(async () =>
+        Number(await page.locator('[data-feedback-nonce]').getAttribute('data-feedback-nonce')),
+      )
+      .toBeGreaterThan(Number(nonce1));
     await expect(page.getByRole('button', { name: 'Copy Report' })).toBeFocused();
   });
 
