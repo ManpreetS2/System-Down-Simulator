@@ -16,6 +16,7 @@ import {
 } from '../utils/storage';
 import { defaultGrader } from './grader';
 import { initialState, reducer, shuffle } from './engine';
+import { isViteTestMode, mulberry32, readTestHooks } from './testHooks';
 
 export interface Toast {
   id: string;
@@ -32,6 +33,7 @@ export function useGame() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const unlockedRef = useRef(unlocked);
   unlockedRef.current = unlocked;
+  const rollRef = useRef<() => number>(() => Math.random());
 
   useEffect(() => {
     setSoundEnabled(soundOn);
@@ -56,7 +58,20 @@ export function useGame() {
 
   const start = useCallback((difficulty: DifficultyId, openResponsePreferred?: boolean) => {
     const config = DIFFICULTIES[difficulty];
-    const queue = shuffle(INCIDENTS.map((i) => i.id)).slice(0, config.incidentCount);
+    let queue = shuffle(INCIDENTS.map((i) => i.id)).slice(0, config.incidentCount);
+    rollRef.current = () => Math.random();
+
+    // Test-mode only — fixed queue + seeded rolls for Playwright.
+    if (isViteTestMode()) {
+      const hooks = readTestHooks();
+      if (hooks?.queue?.length) {
+        queue = hooks.queue.filter((id) => INCIDENTS.some((incident) => incident.id === id));
+      }
+      if (hooks?.seed != null) {
+        rollRef.current = mulberry32(hooks.seed);
+      }
+    }
+
     saveDifficulty(difficulty);
     setIsNewHighScore(false);
     sfx.click();
@@ -75,7 +90,7 @@ export function useGame() {
   }, []);
 
   const choose = useCallback((actionId: string) => {
-    dispatch({ type: 'CHOOSE', actionId, roll: Math.random(), now: Date.now() });
+    dispatch({ type: 'CHOOSE', actionId, roll: rollRef.current(), now: Date.now() });
   }, []);
 
   const submitOpenResponse = useCallback(
@@ -114,9 +129,19 @@ export function useGame() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      // Keys typed into a form field are text, not game shortcuts.
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || target.matches('input, textarea, select'))
+      ) {
+        return;
+      }
       if (state.phase === 'incident') {
         const config = DIFFICULTIES[state.difficulty];
         if (state.investigatedSources.length < config.minInvestigationsBeforeActions) return;
+        // The Open response tab hides the numbered choices, so their keys are off.
+        if (document.getElementById('open-response-input')) return;
         const num = Number.parseInt(event.key, 10);
         if (num >= 1 && num <= 4) {
           const incidentId = state.queue[state.index];
