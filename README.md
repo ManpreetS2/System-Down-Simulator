@@ -84,7 +84,7 @@ Senior can optionally type a free-form plan (for example: “Roll back the lates
 
 | Area | Choice |
 | --- | --- |
-| UI | React 18 |
+| UI | React 19 |
 | Language | TypeScript (strict) |
 | Build tooling | Vite |
 | Icons | Lucide React |
@@ -118,7 +118,7 @@ Gameplay content stays in data files. Components render state; the reducer in `s
 
 ## Installation
 
-Requires Node.js (CI uses version 22).
+Requires Node.js 20.19+ or 22.12+ (CI uses version 22).
 
 ```bash
 git clone https://github.com/ManpreetS2/system-down-simulator.git

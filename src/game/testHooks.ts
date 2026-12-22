@@ -64,7 +64,9 @@ export function isViteTestMode(): boolean {
 
 /** Returns null outside Vite `test` mode (production / pages / default). */
 export function readTestHooks(): TestHooks | null {
-  if (!isViteTestMode()) return null;
+  // The mode check is written out here rather than calling isViteTestMode():
+  // Vite 8's bundler does not fold that call, which would ship the URL parsing.
+  if (typeof import.meta.env === 'undefined' || import.meta.env.MODE !== 'test') return null;
   if (typeof window === 'undefined') return EMPTY;
   return parseFromSearch(window.location.search);
 }
