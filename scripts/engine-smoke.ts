@@ -255,5 +255,49 @@ const clarifyState = reducer(
 assert(clarifyState.phase === 'incident', 'low-confidence open response does not resolve yet');
 assert(clarifyState.pendingOpenResponse !== null, 'pending clarification stored');
 
+// --- The game's own wording is understood in open response ---
+console.log('Grader: in-game phrasing is recognised');
+const phrasings: Array<[string, string]> = [
+  ['failed-deploy', 'Rolling back the latest deployment'],
+  ['failed-deploy', 'I rolled back the release'],
+  ['db-overload', 'Kill the runaway queries'],
+  ['db-overload', 'Terminate the analytics scans and block that client at the pooler.'],
+  ['payment-outage', 'Queue charges for automatic retry'],
+  ['cache-invalidation', 'Purge only the affected cache keys'],
+  ['cache-invalidation', 'Invalidate the catalog namespace touched by the import'],
+  ['traffic-spike', 'Push the landing and product pages to the CDN with long TTLs'],
+  ['credential-leak', 'Kill the AWS key and rotate the DB password immediately'],
+];
+for (const [incidentId, text] of phrasings) {
+  const result = defaultGrader.grade(text, {
+    incidentId,
+    investigatedSourceIds: [],
+    difficulty: 'senior',
+  });
+  assert(result.quality === 'success' && !result.needsClarification, `success: "${text}"`);
+}
+
+// --- A delayed consequence is only announced when it can still land ---
+console.log('Delayed consequence on the last incident');
+const delayedAction = INCIDENTS.flatMap((incident) =>
+  incident.actions.map((action) => ({ incident, action })),
+).find(({ action }) => action.success.delayed)!;
+for (const [queue, expected] of [
+  [[delayedAction.incident.id], false],
+  [[delayedAction.incident.id, 'failed-deploy'], true],
+] as const) {
+  let d = reducer(initialState('junior'), {
+    type: 'START',
+    difficulty: 'junior',
+    queue: [...queue],
+    now: 7_000_000,
+  });
+  d = reducer(d, { type: 'CHOOSE', actionId: delayedAction.action.id, roll: 0, now: 7_000_100 });
+  assert(
+    (d.lastResult?.delayedQueuedMessage != null) === expected,
+    `delayed warning with ${queue.length} incident(s) queued: ${expected}`,
+  );
+}
+
 console.log(failures === 0 ? '\nALL ENGINE CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

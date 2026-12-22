@@ -415,3 +415,27 @@ test.describe('Export Incident Postmortem', () => {
     expect(timelineBlob).toContain('&lt;img');
   });
 });
+
+test.describe('Reading the screen', () => {
+  test('an all-negative shift never shows a "+-" score', async ({ page }) => {
+    await page.goto(e2eUrl({ e2eQueue: 'failed-deploy', e2eSeed: 1 }));
+    await startJuniorShift(page);
+    await page.locator('.action-btn', { hasText: 'Hotfix the env var live' }).click();
+    await continueFromResult(page);
+    await expect(page.getByRole('heading', { name: 'Incident Postmortem' })).toBeVisible();
+    await expect(page.locator('.pm-decision-kicker').first()).toHaveText('Strongest call · -45 pts');
+  });
+
+  test('glossary help opens from the keyboard and fits a phone screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 740 });
+    await page.goto(e2eUrl({ e2eQueue: 'failed-deploy' }));
+    await startJuniorShift(page);
+    const tips = page.locator('.glossary-tip');
+    await expect(tips.first()).toBeVisible();
+    for (let i = 0; i < (await tips.count()); i += 1) {
+      await tips.nth(i).focus();
+      await expect(tips.nth(i).locator('.glossary-tip-body')).toBeVisible();
+      await assertNoHorizontalOverflow(page);
+    }
+  });
+});

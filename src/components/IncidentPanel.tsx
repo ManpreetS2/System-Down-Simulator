@@ -44,7 +44,7 @@ const RISK_META: Record<Risk, { label: string; icon: React.ReactNode }> = {
 
 function GlossaryTip({ text }: { text: string }) {
   return (
-    <span className="glossary-tip">
+    <span className="glossary-tip" tabIndex={0} aria-label={`Help: ${text}`} role="note">
       <HelpCircle size={13} aria-hidden="true" />
       <span className="glossary-tip-body">{text}</span>
     </span>

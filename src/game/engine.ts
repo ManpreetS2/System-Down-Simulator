@@ -313,7 +313,8 @@ function resolveIncident({
       action,
       timeLossRevenue,
       delayedLanded,
-      delayedQueuedMessage: outcome.delayed
+      // Nothing lands after the final incident, so don't announce it there.
+      delayedQueuedMessage: outcome.delayed && !gameOverReason && state.index + 1 < state.queue.length
         ? 'This decision has a delayed consequence. It will surface later in the shift.'
         : null,
     },

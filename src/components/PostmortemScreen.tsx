@@ -29,6 +29,7 @@ import {
   isShiftFinished,
   postmortemFilename,
   rankFor,
+  scoreLine,
 } from '../game/report';
 import type { DecisionRecord } from '../types';
 import { copyTextToClipboard, downloadTextFile } from '../utils/export';
@@ -191,33 +192,37 @@ export function PostmortemScreen({ game }: { game: Game }) {
 
       <div className="pm-columns">
         <div className="pm-col">
-          {stats.strongest && stats.mostDamaging && (
+          {(stats.strongest || stats.mostDamaging) && (
             <section className="panel" aria-label="Notable decisions">
               <h2 className="panel-heading">
                 <Award size={15} aria-hidden="true" /> Notable decisions
               </h2>
-              <div className="pm-decision is-strong">
-                <ThumbsUp size={15} aria-hidden="true" />
-                <div>
-                  <p className="pm-decision-kicker">Strongest call · +{stats.strongest.score} pts</p>
-                  <p className="pm-decision-title">{stats.strongest.incidentTitle}</p>
-                  <p className="pm-decision-detail">
-                    {stats.strongest.actionLabel ?? 'No action taken'}
-                  </p>
+              {stats.strongest && (
+                <div className="pm-decision is-strong">
+                  <ThumbsUp size={15} aria-hidden="true" />
+                  <div>
+                    <p className="pm-decision-kicker">Strongest call · {scoreLine(stats.strongest.score)} pts</p>
+                    <p className="pm-decision-title">{stats.strongest.incidentTitle}</p>
+                    <p className="pm-decision-detail">
+                      {stats.strongest.actionLabel ?? 'No action taken'}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="pm-decision is-weak">
-                <ThumbsDown size={15} aria-hidden="true" />
-                <div>
-                  <p className="pm-decision-kicker">
-                    Most damaging · {stats.mostDamaging.score} pts
-                  </p>
-                  <p className="pm-decision-title">{stats.mostDamaging.incidentTitle}</p>
-                  <p className="pm-decision-detail">
-                    {stats.mostDamaging.actionLabel ?? 'No response before the timer expired'}
-                  </p>
+              )}
+              {stats.mostDamaging && (
+                <div className="pm-decision is-weak">
+                  <ThumbsDown size={15} aria-hidden="true" />
+                  <div>
+                    <p className="pm-decision-kicker">
+                      Most damaging · {scoreLine(stats.mostDamaging.score)} pts
+                    </p>
+                    <p className="pm-decision-title">{stats.mostDamaging.incidentTitle}</p>
+                    <p className="pm-decision-detail">
+                      {stats.mostDamaging.actionLabel ?? 'No response before the timer expired'}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )}
             </section>
           )}
 
