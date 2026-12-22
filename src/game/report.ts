@@ -83,7 +83,7 @@ export function computeStats(records: DecisionRecord[]): ShiftStats {
   let strongest: DecisionRecord | null = null;
   let mostDamaging: DecisionRecord | null = null;
   for (const r of records) {
-    if (!r.timedOut && (!strongest || r.score > strongest.score)) strongest = r;
+    if (r.score > 0 && (!strongest || r.score > strongest.score)) strongest = r;
     if (r.quality !== 'success' && (!mostDamaging || r.score < mostDamaging.score)) mostDamaging = r;
   }
 
@@ -147,7 +147,9 @@ export function buildRecommendations(state: GameState, stats: ShiftStats): strin
       `${strong ? 'Strong shift overall. To push further, favor' : 'Favor'} the mitigations that also fix the root cause — the highest-scoring plays resolve the incident and prevent the recurrence in one move.`,
     );
   }
-  if (recs.length < 3) {
+  const failed =
+    state.gameOverReason !== null || gradeFor(state.score, state.queue.length, true) === 'F';
+  if (recs.length < 3 && !failed) {
     recs.push(
       'Keep your streak discipline: consecutive clean resolutions compound trust and budget, which gives you slack to absorb the one incident that inevitably goes sideways.',
     );

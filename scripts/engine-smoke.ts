@@ -5,6 +5,7 @@
 import { DIFFICULTIES } from '../src/data/difficulty';
 import { INCIDENTS } from '../src/data/incidents';
 import { getIncidentBrief } from '../src/data/investigations';
+import { getIncidentRubric } from '../src/data/rubrics';
 import { initialState, MAX_DRAIN_DT_SEC, reducer } from '../src/game/engine';
 import { defaultGrader, extractIntents } from '../src/game/grader';
 import type { GameState } from '../src/types';
@@ -255,26 +256,57 @@ const clarifyState = reducer(
 assert(clarifyState.phase === 'incident', 'low-confidence open response does not resolve yet');
 assert(clarifyState.pendingOpenResponse !== null, 'pending clarification stored');
 
-// --- The game's own wording is understood in open response ---
-console.log('Grader: in-game phrasing is recognised');
-const phrasings: Array<[string, string]> = [
-  ['failed-deploy', 'Rolling back the latest deployment'],
-  ['failed-deploy', 'I rolled back the release'],
-  ['db-overload', 'Kill the runaway queries'],
-  ['db-overload', 'Terminate the analytics scans and block that client at the pooler.'],
-  ['payment-outage', 'Queue charges for automatic retry'],
-  ['cache-invalidation', 'Purge only the affected cache keys'],
-  ['cache-invalidation', 'Invalidate the catalog namespace touched by the import'],
-  ['traffic-spike', 'Push the landing and product pages to the CDN with long TTLs'],
-  ['credential-leak', 'Kill the AWS key and rotate the DB password immediately'],
+// --- Open response: action names work, negated or wrong answers never do ---
+console.log('Grader: action names are recognised, nothing looser');
+const gradeFor = (incidentId: string, text: string) =>
+  defaultGrader.grade(text, { incidentId, investigatedSourceIds: [], difficulty: 'senior' });
+for (const incident of INCIDENTS) {
+  const preferred = incident.actions.find(
+    (a) => a.id === getIncidentRubric(incident.id).preferredActionId,
+  )!;
+  for (const text of [preferred.label, `  ${preferred.label.toUpperCase()}. `]) {
+    const result = gradeFor(incident.id, text);
+    assert(result.quality === 'success' && !result.needsClarification, `success: "${text}"`);
+  }
+  for (const text of [
+    `Do not ${preferred.label}`,
+    `${preferred.label} is the wrong move`,
+    `Never ${preferred.label}`,
+  ]) {
+    const result = gradeFor(incident.id, text);
+    assert(result.quality !== 'success' && result.needsClarification, `clarify: "${text}"`);
+  }
+}
+const negated: Array<[string, string]> = [
+  ['failed-deploy', "Don't roll back"],
+  ['failed-deploy', "Don't roll back the latest deployment, leave it running"],
+  ['failed-deploy', 'Dont roll back the deploy today'],
+  ['failed-deploy', 'We shouldn\u2019t roll back the deploy'],
+  ['failed-deploy', 'Keep going without a rollback of the deploy'],
+  ['failed-deploy', 'Rolling back is the wrong move here'],
+  ['db-overload', 'Never terminate the analytics queries, just wait it out'],
+  ['db-overload', 'Do not kill queries, restart nothing'],
+  ['payment-outage', 'Do not queue orders for automatic retry'],
+  ['payment-outage', 'Do not retry later, drop the orders'],
+  ['credential-leak', 'Kill the exposed access logging and rotate nothing'],
+  ['credential-leak', 'Do not revoke or rotate the keys yet'],
+  ['ddos', 'No WAF rules, not even bot challenges'],
 ];
-for (const [incidentId, text] of phrasings) {
-  const result = defaultGrader.grade(text, {
-    incidentId,
-    investigatedSourceIds: [],
-    difficulty: 'senior',
-  });
-  assert(result.quality === 'success' && !result.needsClarification, `success: "${text}"`);
+for (const [incidentId, text] of negated) {
+  const result = gradeFor(incidentId, text);
+  assert(result.quality !== 'success' && result.needsClarification, `clarify: "${text}"`);
+}
+const wrong: Array<[string, string]> = [
+  ['failed-deploy', 'Bank rolls back office expenses'],
+  ['traffic-spike', 'Disable the cdn cache for every single page'],
+  ['traffic-spike', 'Push the product pages to the cdn graveyard and delete them'],
+  ['cache-invalidation', 'Purge the keys from the secrets vault'],
+  ['db-overload', 'Terminate the database sessions of every paying user'],
+  ['db-overload', 'Block the paying client'],
+];
+for (const [incidentId, text] of wrong) {
+  const result = gradeFor(incidentId, text);
+  assert(result.quality !== 'success' || result.needsClarification, `no success: "${text}"`);
 }
 
 // --- A delayed consequence is only announced when it can still land ---

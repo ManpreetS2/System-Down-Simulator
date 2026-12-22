@@ -35,7 +35,7 @@ export const INTENT_PATTERNS: Array<{ intent: IntentId; patterns: RegExp[] }> = 
   {
     intent: 'rollback',
     patterns: [
-      /\broll(?:s|ed|ing)?[\s-]*back\b/,
+      /\broll\s*back\b/,
       /\brevert(?:ing|ed)?\b/,
       /\bprevious (?:release|deploy|version)\b/,
       /\bundep?loy\b/,
@@ -117,7 +117,7 @@ export const INTENT_PATTERNS: Array<{ intent: IntentId; patterns: RegExp[] }> = 
     patterns: [
       /\brevok(?:e|ing)\b/,
       /\binvalidat(?:e|ing) (?:the )?(?:key|credential|secret)/,
-      /\bkill(?:ed|ing)? (?:(?:the|that|aws|exposed|leaked) )*(?:key|access|credential)/,
+      /\bkill(?:ing)? (?:the )?(?:key|access|credential)/,
       /\bdisable(?:ing)? (?:the )?(?:key|credential)/,
     ],
   },
@@ -189,8 +189,7 @@ export const INTENT_PATTERNS: Array<{ intent: IntentId; patterns: RegExp[] }> = 
       /\baggressive(?:ly)? cache/,
       /\bcache (?:the )?(?:hot|landing|product) pages?/,
       /\braise(?:ing)? (?:cache )?ttls?\b/,
-      /\bcdn cache/,
-      /\bpush(?:ing)? (?:(?:the|hot|landing|and|product|static) )+pages? to (?:the )?cdn/,
+      /\bcd n cache/,
       /\bpush(?:ing)? (?:pages? )?to (?:the )?cdn/,
       /\bstatic(?:ally)? (?:render|serve)/,
     ],
@@ -203,8 +202,7 @@ export const INTENT_PATTERNS: Array<{ intent: IntentId; patterns: RegExp[] }> = 
       /\bflush(?:ing)? (?:the )?cache/,
       /\bclear(?:ing)? (?:the )?cache/,
       /\btargeted purge/,
-      /\bpurg(?:e|ed|ing) (?:(?:the|only|just|affected|stale) )*(?:cache )?keys?/,
-      /\binvalidat(?:e|ed|ing) (?:the )?(?:catalog )?namespace/,
+      /\bpurge(?:ing)? (?:only )?(?:affected |stale )?keys?/,
     ],
   },
   {
@@ -213,14 +211,14 @@ export const INTENT_PATTERNS: Array<{ intent: IntentId; patterns: RegExp[] }> = 
       /\bqueue(?:ing)? (?:for )?retry/,
       /\bretry(?:ing)? (?:later|automatically)/,
       /\bstore(?:ing)? (?:payment )?intents?/,
-      /\bqueu(?:e|ed|ing) (?:(?:the|failed|charges|payments|orders) )*for (?:automatic )?retry/,
     ],
   },
   {
     intent: 'kill_queries',
     patterns: [
-      /\b(?:kill(?:ed|ing)?|terminat(?:e|ed|ing)) (?:(?:the|runaway|offending|analytics|long[- ]running|slow|bad) )*(?:queries|query|scans?|sessions?|connections?)/,
-      /\bblock(?:ing)? (?:(?:the|that|noisy|bad|analytics) )*client/,
+      /\bkill(?:ing)? (?:the )?(?:queries?|sessions?|connections?)/,
+      /\bterminate(?:ing)? (?:runaway |long[- ]running )?queries?/,
+      /\bblock(?:ing)? (?:the )?(?:noisy |bad )?client/,
     ],
   },
   {

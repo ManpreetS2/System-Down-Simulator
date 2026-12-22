@@ -339,6 +339,16 @@ console.log('Report: notable calls and recommendations match the shift');
   assert(!idle.includes('Try a harder difficulty'), 'a failed shift is not told to go harder');
   assert(!idle.includes('Several decisions backfired'), 'timeouts are not counted as bad decisions');
 
+  assert(!idle.includes('streak discipline'), 'an all-timeout shift gets no streak advice');
+  const collapsed = buildPostmortemMarkdown(
+    baseOverState({ records: [makeRecord({ score: 90 })], score: 90, gameOverReason: 'x' }),
+  );
+  assert(!collapsed.includes('streak discipline'), 'a failed shift gets no streak advice');
+  const negative = [makeRecord({ quality: 'failure', score: -45 })];
+  assert(computeStats(negative).strongest === null, 'a negative call is never the strongest');
+  const zero = [makeRecord({ quality: 'partial', score: 0 })];
+  assert(computeStats(zero).strongest === null, 'a zero-point call is never the strongest');
+
   const great = [makeRecord({ score: 110 }), makeRecord({ score: 120 })];
   const senior = buildPostmortemMarkdown(
     baseOverState({ difficulty: 'senior', records: great, score: 230 }),
