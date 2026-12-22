@@ -114,9 +114,19 @@ export function useGame() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      // Keys typed into a form field are text, not game shortcuts.
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || target.matches('input, textarea, select'))
+      ) {
+        return;
+      }
       if (state.phase === 'incident') {
         const config = DIFFICULTIES[state.difficulty];
         if (state.investigatedSources.length < config.minInvestigationsBeforeActions) return;
+        // The Open response tab hides the numbered choices, so their keys are off.
+        if (document.getElementById('open-response-input')) return;
         const num = Number.parseInt(event.key, 10);
         if (num >= 1 && num <= 4) {
           const incidentId = state.queue[state.index];
